@@ -30,6 +30,9 @@
 
 // Buttons: main (power) button is active-high, volume buttons active-low.
 #define MAIN_BUTTON_GPIO         GPIO_NUM_1
+// Touch controller interrupt (CST816D INT, low pulse on touch): wakes the
+// device from deep sleep. Not used for reading touches (they are polled).
+#define TOUCH_INT_GPIO           GPIO_NUM_2
 #define VOLUME_UP_BUTTON_GPIO    GPIO_NUM_40
 #define VOLUME_DOWN_BUTTON_GPIO  GPIO_NUM_39
 

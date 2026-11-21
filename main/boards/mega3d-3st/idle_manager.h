@@ -4,7 +4,8 @@
 //                  only wakes, it does not press whatever is under it)
 //   10 min idle -> deep sleep, only on battery and when nothing is going on;
 //                  a timer wakes the device shortly before the next alarm,
-//                  the power button wakes it any time.
+//                  a touch (CST816D INT on GPIO2) or the power button wakes
+//                  it any time.
 #pragma once
 
 #include <esp_timer.h>
@@ -14,9 +15,15 @@
 
 class IdleManager {
 public:
+#ifdef KID_SLEEP_TEST  // bench test (define it to build): 10 s / 20 s / 40 s, deep sleep even on USB
+    static constexpr int kDimSeconds = 10;
+    static constexpr int kScreenOffSeconds = 20;
+    static constexpr int kDeepSleepSeconds = 40;
+#else
     static constexpr int kDimSeconds = 60;
     static constexpr int kScreenOffSeconds = 120;
     static constexpr int kDeepSleepSeconds = 600;
+#endif
 
     struct Hooks {
         std::function<void(int)> set_brightness;       // 0..100, not saved

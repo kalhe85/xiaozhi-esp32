@@ -117,9 +117,22 @@ private:
         gpio_hold_dis(AUDIO_CODEC_PA_PIN);
         gpio_hold_dis(DISPLAY_BACKLIGHT_PIN);
         rtc_gpio_deinit(MAIN_BUTTON_GPIO);  // back to a digital input for Button
+        rtc_gpio_deinit(TOUCH_INT_GPIO);
+        // Logged now and again a few seconds later (the USB log is often not
+        // connected yet this early after a wake-up).
+        LogWakeCause();
+        static esp_timer_handle_t again = nullptr;
+        esp_timer_create_args_t args = {};
+        args.callback = [](void*) { LogWakeCause(); };
+        args.name = "wake_log";
+        if (esp_timer_create(&args, &again) == ESP_OK) esp_timer_start_once(again, 8 * 1000 * 1000);
+    }
+
+    static void LogWakeCause() {
         const uint32_t causes = esp_sleep_get_wakeup_causes();
         if (causes & BIT(ESP_SLEEP_WAKEUP_TIMER)) ESP_LOGI(TAG, "Woke up by timer (alarm coming)");
         if (causes & BIT(ESP_SLEEP_WAKEUP_EXT1)) ESP_LOGI(TAG, "Woke up by the power button");
+        if (causes & BIT(ESP_SLEEP_WAKEUP_EXT0)) ESP_LOGI(TAG, "Woke up by a touch");
     }
 
     static bool ChatIdleState() {
@@ -132,8 +145,10 @@ private:
     }
 
     bool MayDeepSleep() {
+#ifndef KID_SLEEP_TEST
         if (IsCharging()) return false;
         if (usb_serial_jtag_is_connected()) return false;  // plugged into a computer
+#endif
         if (Busy()) return false;
         if (!kid_platform_.ClockValid()) return true;  // no alarms can ring anyway
         lvgl_port_lock(0);
@@ -167,10 +182,17 @@ private:
         } else {
             ESP_LOGI(TAG, "Deep sleep; no alarm set");
         }
-        // The power button (active high) wakes the device.
+        // The power button (active high) wakes the device, and so does a touch:
+        // the touch controller pulses its INT line low (EXT0 keeps the RTC
+        // pads powered, so the pulls below stay on).
         rtc_gpio_pullup_dis(MAIN_BUTTON_GPIO);
         rtc_gpio_pulldown_en(MAIN_BUTTON_GPIO);
         esp_sleep_enable_ext1_wakeup_io(1ULL << MAIN_BUTTON_GPIO, ESP_EXT1_WAKEUP_ANY_HIGH);
+        rtc_gpio_init(TOUCH_INT_GPIO);
+        rtc_gpio_set_direction(TOUCH_INT_GPIO, RTC_GPIO_MODE_INPUT_ONLY);
+        rtc_gpio_pulldown_dis(TOUCH_INT_GPIO);
+        rtc_gpio_pullup_en(TOUCH_INT_GPIO);
+        esp_sleep_enable_ext0_wakeup(TOUCH_INT_GPIO, 0);
         vTaskDelay(pdMS_TO_TICKS(100));  // let the log out
         esp_deep_sleep_start();
     }
