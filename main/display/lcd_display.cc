@@ -164,6 +164,10 @@ SpiLcdDisplay::SpiLcdDisplay(esp_lcd_panel_io_handle_t panel_io, esp_lcd_panel_h
     ESP_LOGI(TAG, "Initialize LVGL port");
     lvgl_port_cfg_t port_cfg = ESP_LVGL_PORT_INIT_CONFIG();
     port_cfg.task_priority = 1;
+#ifdef CONFIG_BOARD_TYPE_MEGA3D_3ST
+    // The kid UI (games, the chick) needs more than the default 7 KB.
+    port_cfg.task_stack = 16 * 1024;
+#endif
 #if CONFIG_SOC_CPU_CORES_NUM > 1
     port_cfg.task_affinity = 1;
 #endif

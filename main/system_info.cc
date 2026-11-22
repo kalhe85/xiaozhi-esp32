@@ -151,6 +151,12 @@ void SystemInfo::PrintHeapStats() {
     int free_sram = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
     int min_free_sram = heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL);
     ESP_LOGI(TAG, "free sram: %u minimal sram: %u", free_sram, min_free_sram);
+#ifdef CONFIG_BOARD_TYPE_MEGA3D_3ST
+    // Smallest free stack the LVGL task ever had (bytes): watch for overflows.
+    if (TaskHandle_t lvgl = xTaskGetHandle("taskLVGL")) {
+        ESP_LOGI(TAG, "LVGL stack free (min): %u", (unsigned)uxTaskGetStackHighWaterMark(lvgl));
+    }
+#endif
 }
 
 void SystemInfo::PrintPmLocks() {
