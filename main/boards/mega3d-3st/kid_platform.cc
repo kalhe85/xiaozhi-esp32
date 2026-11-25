@@ -93,6 +93,16 @@ void KidPlatform::SetBrightness(int brightness) {
     if (backlight) backlight->SetBrightness(static_cast<uint8_t>(brightness), true);
 }
 
+void KidPlatform::SetTemporaryBrightness(int brightness) {
+    auto* backlight = Board::GetInstance().GetBacklight();
+    if (backlight) backlight->SetBrightness(static_cast<uint8_t>(brightness), false);
+}
+
+void KidPlatform::RestoreBrightness() {
+    auto* backlight = Board::GetInstance().GetBacklight();
+    if (backlight) backlight->RestoreBrightness();
+}
+
 bool KidPlatform::IsOnline() {
     // "Online" for the kid UI means the chatbot is usable: Wi-Fi connected and
     // the xiaozhi server handshake done.

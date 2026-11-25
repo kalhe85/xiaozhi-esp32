@@ -135,13 +135,27 @@ private:
         if (causes & BIT(ESP_SLEEP_WAKEUP_EXT0)) ESP_LOGI(TAG, "Woke up by a touch");
     }
 
-    static bool ChatIdleState() {
-        const DeviceState s = Application::GetInstance().GetDeviceState();
-        return s == kDeviceStateIdle || s == kDeviceStateStarting;
+    // Something is going on that must keep the screen on: a conversation, a
+    // notification, a firmware upgrade, Wi-Fi setup. Starting, idle and
+    // activating do not count: activation retries for hours (and then stays
+    // "activating") when the server cannot be reached, which used to keep the
+    // screen on forever.
+    static bool ChatBusyState() {
+        switch (Application::GetInstance().GetDeviceState()) {
+            case kDeviceStateWifiConfiguring:
+            case kDeviceStateConnecting:
+            case kDeviceStateListening:
+            case kDeviceStateSpeaking:
+            case kDeviceStateNotifying:
+            case kDeviceStateUpgrading:
+            case kDeviceStateAudioTesting: return true;
+            default: return false;
+        }
     }
 
     bool Busy() {
-        return !ChatIdleState() || kid::ui::AlarmBusy() || kid_platform_.ParentModeActive() || IsInWifiConfigMode();
+        return ChatBusyState() || kid::ui::AlarmBusy() || kid::ui::KeepScreenOn() ||
+               kid_platform_.ParentModeActive() || IsInWifiConfigMode();
     }
 
     bool MayDeepSleep() {

@@ -30,6 +30,8 @@ public:
     void SetVolume(int volume) override;
     int GetBrightness() override;
     void SetBrightness(int brightness) override;
+    void SetTemporaryBrightness(int brightness) override;
+    void RestoreBrightness() override;
     int BatteryPercent() override;
     bool IsCharging() override;
     void PlaySound(kid::Sound sound) override;
