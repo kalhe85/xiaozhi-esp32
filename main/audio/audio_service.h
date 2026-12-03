@@ -145,6 +145,9 @@ public:
     bool PushPacketToDecodeQueue(std::unique_ptr<AudioStreamPacket> packet, bool wait = false);
     std::unique_ptr<AudioStreamPacket> PopPacketFromSendQueue();
     void PlaySound(const std::string_view& sound);
+    // PCM at the codec's output rate, played after what is queued (music
+    // decoded elsewhere, e.g. MP3). Returns false once ResetDecoder() ran.
+    bool PushPcmToPlaybackQueue(std::vector<int16_t>&& pcm, bool wait = true);
     bool ReadAudioData(std::vector<int16_t>& data, int sample_rate, int samples);
     void ResetDecoder();
     void SetModelsList(srmodel_list_t* models_list);

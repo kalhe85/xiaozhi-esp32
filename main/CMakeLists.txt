@@ -208,6 +208,9 @@ elseif(CONFIG_BOARD_TYPE_MEGA3D_3ST)
     set(BUILTIN_TEXT_FONT font_noto_sans_basic_20_4)
     set(BUILTIN_ICON_FONT font_material_symbols_20_4)
     set(DEFAULT_EMOJI_COLLECTION noto-color-emoji_64)
+    # Songs and the story catalog of the kid "Listen" app, made by
+    # assets/listen/make_listen.py in the parent repository.
+    set(DEFAULT_ASSETS_EXTRA_FILES "${PROJECT_DIR}/../../build/listen")
 elseif(CONFIG_BOARD_TYPE_MAGICLICK_S3_2P4)
     set(BOARD_DIR "magiclick/2p4")
     set(BUILTIN_TEXT_FONT font_noto_sans_basic_16_4)
@@ -1445,6 +1448,8 @@ function(build_default_assets_bin)
     # Add default assets extra files if defined
     if(DEFAULT_ASSETS_EXTRA_FILES)
         list(APPEND BUILD_ARGS "--extra_files" "${DEFAULT_ASSETS_EXTRA_FILES}")
+        file(GLOB DEFAULT_ASSETS_EXTRA_FILE_LIST CONFIGURE_DEPENDS "${DEFAULT_ASSETS_EXTRA_FILES}/*")
+        list(APPEND DEFAULT_ASSETS_DEPENDENCIES ${DEFAULT_ASSETS_EXTRA_FILE_LIST})
     endif()
 
     list(APPEND BUILD_ARGS "--esp_sr_model_path" "${ESP_SR_MODEL_PATH}")

@@ -10,6 +10,7 @@
 #include "kid/platform.h"
 
 class ParentPortal;
+class KidMedia;
 
 class KidPlatform : public kid::Platform {
 public:
@@ -47,6 +48,15 @@ public:
     bool ParentModeActive() const { return parent_mode_; }
     bool LoadBlob(const char* key, std::string& out) override;
     bool SaveBlob(const char* key, const std::string& data) override;
+    bool ReadAsset(const char* name, std::string& out) override;
+    bool PlayAsset(const std::string& name) override;
+    bool PlayUrl(const std::string& url, const std::string& next_url) override;
+    void PauseMedia() override;
+    void ResumeMedia() override;
+    void StopMedia() override;
+    MediaStatus GetMediaStatus() override;
+    // A song or story is playing (not paused): the device stays awake.
+    bool MediaPlaying();
 
     // Set by the display: shows the chat screen / brings the kid UI back.
     std::function<void()> on_start_chat;
@@ -69,6 +79,8 @@ private:
     std::string latitude_, longitude_;
 
     std::unique_ptr<class ParentPortal> portal_;
+    std::unique_ptr<KidMedia> media_;
+    KidMedia& Media();
     volatile bool parent_mode_ = false;
 
     static void WeatherTask(void* arg);

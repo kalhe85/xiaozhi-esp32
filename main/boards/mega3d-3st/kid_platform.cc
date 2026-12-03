@@ -17,6 +17,8 @@
 #include "board.h"
 #include "settings.h"
 #include "kid/esp_sounds.h"
+#include "assets.h"
+#include "kid_media.h"
 #include "parent_portal.h"
 
 #define TAG "KidPlatform"
@@ -124,17 +126,53 @@ bool KidPlatform::IsCharging() {
 }
 
 void KidPlatform::PlaySound(kid::Sound sound) {
+    // Taps would land in the middle of a song (they queue behind it).
+    if ((sound == kid::Sound::kTap || sound == kid::Sound::kBack) && MediaPlaying()) return;
     Application::GetInstance().PlaySound(kid::SoundOgg(sound));
 }
 
+KidMedia& KidPlatform::Media() {
+    if (!media_) media_ = std::make_unique<KidMedia>(Application::GetInstance().GetAudioService());
+    return *media_;
+}
+
+bool KidPlatform::ReadAsset(const char* name, std::string& out) {
+    void* ptr = nullptr;
+    size_t size = 0;
+    if (!Assets::GetInstance().GetAssetData(name, ptr, size) || !ptr) return false;
+    out.assign(static_cast<const char*>(ptr), size);
+    return true;
+}
+
+bool KidPlatform::PlayAsset(const std::string& name) { return Media().PlayAsset(name); }
+
+bool KidPlatform::PlayUrl(const std::string& url, const std::string& next_url) {
+    return Media().PlayUrl(url, next_url);
+}
+
+void KidPlatform::PauseMedia() { Media().Pause(); }
+void KidPlatform::ResumeMedia() { Media().Resume(); }
+
+void KidPlatform::StopMedia() {
+    if (media_) media_->Stop();
+}
+
+kid::Platform::MediaStatus KidPlatform::GetMediaStatus() {
+    return media_ ? media_->Status() : MediaStatus{};
+}
+
+bool KidPlatform::MediaPlaying() { return media_ && media_->Playing(); }
+
 void KidPlatform::StartChat() {
+    StopMedia();
     if (on_start_chat) on_start_chat();
     auto& app = Application::GetInstance();
     if (app.GetDeviceState() == kDeviceStateIdle) app.ToggleChatState();
 }
 
 void KidPlatform::Interrupt() {
-    // Alarms beat chat: end the conversation, then show the kid UI.
+    // Alarms beat chat and music: end the conversation, then show the kid UI.
+    StopMedia();
     auto& app = Application::GetInstance();
     const DeviceState s = app.GetDeviceState();
     if (s == kDeviceStateConnecting || s == kDeviceStateListening || s == kDeviceStateSpeaking) {
