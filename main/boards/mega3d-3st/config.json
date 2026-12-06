@@ -9,7 +9,17 @@
                 "CONFIG_SYSTEM_TIME_IS_UTC=y",
                 "CONFIG_LV_USE_TINY_TTF=y",
                 "CONFIG_LV_FONT_MONTSERRAT_32=y",
-                "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"partitions/v2/16m_mega3d.csv\""
+                "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"partitions/v2/16m_mega3d.csv\"",
+                "CONFIG_BT_ENABLED=y",
+                "CONFIG_BT_NIMBLE_ENABLED=y",
+                "CONFIG_BT_NIMBLE_ROLE_CENTRAL=y",
+                "CONFIG_BT_NIMBLE_ROLE_OBSERVER=y",
+                "CONFIG_BT_NIMBLE_ROLE_PERIPHERAL=n",
+                "CONFIG_BT_NIMBLE_ROLE_BROADCASTER=n",
+                "CONFIG_BT_NIMBLE_SECURITY_ENABLE=n",
+                "CONFIG_BT_NIMBLE_MAX_CONNECTIONS=1",
+                "CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y",
+                "CONFIG_BT_NIMBLE_LOG_LEVEL_WARNING=y"
             ]
         }
     ]

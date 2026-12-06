@@ -11,6 +11,7 @@
 
 class ParentPortal;
 class KidMedia;
+class RobotLink;
 
 class KidPlatform : public kid::Platform {
 public:
@@ -57,6 +58,13 @@ public:
     MediaStatus GetMediaStatus() override;
     // A song or story is playing (not paused): the device stays awake.
     bool MediaPlaying();
+    void RobotConnect() override;
+    void RobotDisconnect() override;
+    RobotState GetRobotState() override;
+    bool RobotSend(const std::string& command) override;
+    bool RobotReceive(std::string& reply) override;
+    // Bluetooth is on for the robot: the device stays awake.
+    bool RobotActive();
 
     // Set by the display: shows the chat screen / brings the kid UI back.
     std::function<void()> on_start_chat;
@@ -81,6 +89,7 @@ private:
     std::unique_ptr<class ParentPortal> portal_;
     std::unique_ptr<KidMedia> media_;
     KidMedia& Media();
+    std::unique_ptr<RobotLink> robot_;
     volatile bool parent_mode_ = false;
 
     static void WeatherTask(void* arg);

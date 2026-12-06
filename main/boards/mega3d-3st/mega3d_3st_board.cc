@@ -156,7 +156,7 @@ private:
     bool Busy() {
         return ChatBusyState() || kid::ui::AlarmBusy() || kid::ui::KeepScreenOn() ||
                kid_platform_.ParentModeActive() || IsInWifiConfigMode() ||
-               kid_platform_.MediaPlaying();
+               kid_platform_.MediaPlaying() || kid_platform_.RobotActive();
     }
 
     bool MayDeepSleep() {

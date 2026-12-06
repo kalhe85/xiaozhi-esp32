@@ -20,6 +20,7 @@
 #include "assets.h"
 #include "kid_media.h"
 #include "parent_portal.h"
+#include "robot_link.h"
 
 #define TAG "KidPlatform"
 
@@ -162,6 +163,25 @@ kid::Platform::MediaStatus KidPlatform::GetMediaStatus() {
 }
 
 bool KidPlatform::MediaPlaying() { return media_ && media_->Playing(); }
+
+void KidPlatform::RobotConnect() {
+    if (!robot_) robot_ = std::make_unique<RobotLink>();
+    robot_->Start();
+}
+
+void KidPlatform::RobotDisconnect() {
+    if (robot_) robot_->Stop();
+}
+
+kid::Platform::RobotState KidPlatform::GetRobotState() {
+    return robot_ ? robot_->GetState() : RobotState::kOff;
+}
+
+bool KidPlatform::RobotSend(const std::string& command) { return robot_ && robot_->Send(command); }
+
+bool KidPlatform::RobotReceive(std::string& reply) { return robot_ && robot_->Receive(reply); }
+
+bool KidPlatform::RobotActive() { return GetRobotState() != RobotState::kOff; }
 
 void KidPlatform::StartChat() {
     StopMedia();
