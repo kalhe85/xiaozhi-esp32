@@ -153,11 +153,19 @@ private:
         }
     }
 
-    bool Busy() {
-        return ChatBusyState() || kid::ui::AlarmBusy() || kid::ui::KeepScreenOn() ||
-               kid_platform_.ParentModeActive() || IsInWifiConfigMode() ||
-               kid_platform_.MediaPlaying() || kid_platform_.RobotActive();
+    // What keeps the device awake, or nullptr.
+    const char* BusyReason() {
+        if (ChatBusyState()) return "chat";
+        if (kid::ui::AlarmBusy()) return "alarm";
+        if (kid::ui::KeepScreenOn()) return "flashlight";
+        if (kid_platform_.ParentModeActive()) return "parent mode";
+        if (IsInWifiConfigMode()) return "wifi setup";
+        if (kid_platform_.MediaPlaying()) return "media";
+        if (kid_platform_.RobotActive()) return "robot";
+        return nullptr;
     }
+
+    bool Busy() { return BusyReason() != nullptr; }
 
     bool MayDeepSleep() {
 #ifndef KID_SLEEP_TEST
@@ -219,7 +227,15 @@ private:
         hooks.screen_off_changed = [this](bool off) {
             if (display_) display_->SetScreenOff(off);
         };
-        hooks.busy = [this]() { return Busy(); };
+        hooks.busy = [this]() {
+            // Called once a second; say every 2 min what keeps the screen on.
+            static int busy_s = 0;
+            const char* why = BusyReason();
+            busy_s = why ? busy_s + 1 : 0;
+            if (why && busy_s % 120 == 0) ESP_LOGI(TAG, "Screen kept on: %s", why);
+            return why != nullptr;
+        };
+        hooks.must_wake = []() { return kid::ui::AlarmBusy() || ChatBusyState(); };
         hooks.may_deep_sleep = [this]() { return MayDeepSleep(); };
         hooks.enter_deep_sleep = [this]() { EnterDeepSleep(); };
         idle_.Start(std::move(hooks));
@@ -334,9 +350,20 @@ private:
     }
 
     void InitializeButtons() {
-        // Main button: talk to the chatbot when it is reachable; otherwise go home.
+        // Main (power) button, one press: the screen off, or on again. While
+        // the chatbot is listening or speaking, a press ends the chat instead.
         main_button_.OnClick([this]() {
-            if (idle_.Activity()) return;  // the first press only wakes the screen
+            if (idle_.Activity()) return;  // the screen was off: just wake it
+            const auto state = Application::GetInstance().GetDeviceState();
+            if (state == kDeviceStateListening || state == kDeviceStateSpeaking) {
+                Application::GetInstance().ToggleChatState();
+                return;
+            }
+            idle_.ScreenOffNow();
+        });
+        // Two presses: talk to the chatbot when it is reachable; otherwise go home.
+        main_button_.OnDoubleClick([this]() {
+            idle_.Activity();
             if (kid_platform_.IsOnline()) {
                 display_->ShowChatScreen();
                 Application::GetInstance().ToggleChatState();

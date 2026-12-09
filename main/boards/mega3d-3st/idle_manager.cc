@@ -18,6 +18,7 @@ void IdleManager::Start(Hooks hooks) {
 
 bool IdleManager::Activity() {
     idle_s_ = 0;
+    by_hand_ = false;
     const int previous = stage_.exchange(kActive);
     if (previous == kActive) return false;
     hooks_.restore_brightness();
@@ -28,10 +29,30 @@ bool IdleManager::Activity() {
     return previous == kOff;
 }
 
+void IdleManager::ScreenOffNow() {
+    idle_s_ = 0;
+    by_hand_ = true;
+    if (stage_.exchange(kOff) == kOff) return;
+    hooks_.set_brightness(0);
+    hooks_.screen_off_changed(true);
+    ESP_LOGI(TAG, "Screen off (button)");
+}
+
 void IdleManager::OnTimer(void* arg) { static_cast<IdleManager*>(arg)->Check(); }
 
 void IdleManager::Check() {
-    if (hooks_.busy()) {
+    if (by_hand_) {
+        // Off by hand: only an alarm or a chat lights it again. Music or the
+        // robot keep it off, but also keep the device out of deep sleep.
+        if (hooks_.must_wake()) {
+            Activity();
+            return;
+        }
+        if (hooks_.busy()) {
+            idle_s_ = 0;
+            return;
+        }
+    } else if (hooks_.busy()) {
         Activity();
         return;
     }
