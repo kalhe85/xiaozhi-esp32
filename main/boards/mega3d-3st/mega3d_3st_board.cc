@@ -17,6 +17,7 @@
 #include "kid_platform.h"
 
 #include <esp_log.h>
+#include <esp_system.h>
 #include <driver/i2c_master.h>
 #include <driver/spi_master.h>
 #include <driver/gpio.h>
@@ -209,7 +210,7 @@ private:
         // the touch controller pulses its INT line low (EXT0 keeps the RTC
         // pads powered, so the pulls below stay on).
         rtc_gpio_pullup_dis(MAIN_BUTTON_GPIO);
-        rtc_gpio_pulldown_en(MAIN_BUTTON_GPIO);
+        rtc_gpio_pulldown_dis(MAIN_BUTTON_GPIO);  // pulled down on the board
         esp_sleep_enable_ext1_wakeup_io(1ULL << MAIN_BUTTON_GPIO, ESP_EXT1_WAKEUP_ANY_HIGH);
         rtc_gpio_init(TOUCH_INT_GPIO);
         rtc_gpio_set_direction(TOUCH_INT_GPIO, RTC_GPIO_MODE_INPUT_ONLY);
@@ -346,13 +347,27 @@ private:
         if (volume < 0) volume = 0;
         if (volume > KID_MAX_VOLUME) volume = KID_MAX_VOLUME;
         codec->SetOutputVolume(volume);
-        GetDisplay()->ShowNotification(Lang::Strings::VOLUME + std::to_string(volume));
+        // The stock notification is drawn on the chat screen, hidden behind
+        // the kid UI: show the level there instead.
+        lvgl_port_lock(0);
+        kid::ui::ShowVolume(volume, KID_MAX_VOLUME);
+        lvgl_port_unlock();
     }
 
     void InitializeButtons() {
         // Main (power) button, one press: the screen off, or on again. While
         // the chatbot is listening or speaking, a press ends the chat instead.
-        main_button_.OnClick([this]() {
+        // The power circuit pulses GPIO1 about every 0.2 s while the button is
+        // held (holding it a few seconds switches the device off in hardware),
+        // so iot_button's click counting is useless here: pulses closer than
+        // 0.4 s are one press, acted on at its first pulse.
+        main_button_.OnPressDown([this]() {
+            static int64_t last_us = -1000000;
+            const int64_t now = esp_timer_get_time();
+            const bool new_press = now - last_us > 400 * 1000;
+            last_us = now;
+            if (!new_press) return;
+            ESP_LOGI(TAG, "Power button");
             if (idle_.Activity()) return;  // the screen was off: just wake it
             const auto state = Application::GetInstance().GetDeviceState();
             if (state == kDeviceStateListening || state == kDeviceStateSpeaking) {
@@ -360,16 +375,6 @@ private:
                 return;
             }
             idle_.ScreenOffNow();
-        });
-        // Two presses: talk to the chatbot when it is reachable; otherwise go home.
-        main_button_.OnDoubleClick([this]() {
-            idle_.Activity();
-            if (kid_platform_.IsOnline()) {
-                display_->ShowChatScreen();
-                Application::GetInstance().ToggleChatState();
-            } else {
-                display_->ShowLauncher();
-            }
         });
 
         // Holding a volume button behaves like a click: no jump to 100% or mute
@@ -414,6 +419,13 @@ public:
         setenv("TZ", "ICT-7", 1);
         tzset();
         ReleaseSleepHolds();
+        // GPIO1 has a pull-down on the board, and the button's signal is too
+        // weak against the chip's own pull-down as well (no press was ever
+        // seen with it on): no internal pulls. Button (a member, built before
+        // this) turned the pull-down on.
+        gpio_pullup_dis(MAIN_BUTTON_GPIO);
+        gpio_pulldown_dis(MAIN_BUTTON_GPIO);
+        ESP_LOGI(TAG, "Reset reason %d", static_cast<int>(esp_reset_reason()));
         kid_platform_.Initialize();
         InitializeBattery();
         InitializeI2c();
